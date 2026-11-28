@@ -17,8 +17,7 @@ rcedit-x64.exe
 *.import
 *.os
 *.uid
-main.exe
-main.obj
+*.o
 export_presets.cfg
 .sconsign.dblite
 
