@@ -303,7 +303,7 @@ void LinuxHost::_bind_methods(){
         godot::PropertyInfo{godot::Variant::FLOAT, "amount_to_darken_non_bold_colors", godot::PROPERTY_HINT_RANGE, "1.0, 2.0, 0.05"},
         "set_amount_to_darken_non_bold_colors", "get_amount_to_darken_non_bold_colors");
     godot::ClassDB::add_property("LinuxHost",
-        godot::PropertyInfo{godot::Variant::INT, "max_columns_per_line", godot::PROPERTY_HINT_RANGE, "100, 1000, 5"},
+        godot::PropertyInfo{godot::Variant::INT, "max_columns_per_line", godot::PROPERTY_HINT_RANGE, "100, 500, 5"},
         "set_max_columns_per_line", "get_max_columns_per_line");
     godot::ClassDB::add_property("LinuxHost",
         godot::PropertyInfo{godot::Variant::INT, "max_history_size", godot::PROPERTY_HINT_RANGE, "100, 500, 5"},
@@ -345,7 +345,7 @@ void LinuxHost::startTerminal() {
         return;
     }
 
-    endTerminal();
+    endTerminal(); // Just in case something survived
 
     if (readEtcShells().find(selectedShell) == -1) {
         godot::UtilityFunctions::printerr("The shell that has been requested is not in /etc/shells or is not a valid executable");
@@ -427,6 +427,10 @@ void LinuxHost::endTerminal(){
         close(master_fd);
         master_fd = -1;
     }
+
+    segments.clear();
+    clear();
+    highlighter->clear_highlighting_cache();
 }
 
 void LinuxHost::writeToTerminal(const godot::String &text) {
@@ -434,8 +438,6 @@ void LinuxHost::writeToTerminal(const godot::String &text) {
 
     if (native == "exit\n") {
         endTerminal();
-        segments.clear();
-        clear();
         return;
     }
 

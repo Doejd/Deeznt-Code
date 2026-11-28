@@ -17,6 +17,9 @@
 [ext_resource type="Script" uid="uid://yahbu2hl5rq5" path="res://scripts/setting_slider.gd" id="11_w48qg"]
 [ext_resource type="Script" uid="uid://bpa6qqnghf2eh" path="res://scripts/apply_button.gd" id="12_dg77c"]
 [ext_resource type="Script" uid="uid://1q87yf05jlar" path="res://scripts/save_to_file.gd" id="16_2cqfq"]
+[ext_resource type="Script" uid="uid://2chsab8rdw5y" path="res://scripts/restart_terminal.gd" id="18_074og"]
+[ext_resource type="Script" uid="uid://co84mynlx2sfu" path="res://scripts/TerminalProperty.gd" id="18_cegan"]
+[ext_resource type="Script" uid="uid://bailqivab3aun" path="res://scripts/shellpathselector.gd" id="19_82xsv"]
 
 [sub_resource type="Theme" id="Theme_kek77"]
 resource_local_to_scene = true
@@ -901,11 +904,147 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
+[node name="Label" type="Label" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=1316011607]
+layout_mode = 2
+text = "Terminal Settings"
+
+[node name="HSeparator2" type="HSeparator" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=90989331]
+layout_mode = 2
+
+[node name="AmountToDarkenNonBoldColors" type="HBoxContainer" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=1912097844]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/AmountToDarkenNonBoldColors" unique_id=472485855]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Amount to darken non-bold colors
+(calculated: color/amount)"
+
+[node name="HSlider" type="HSlider" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/AmountToDarkenNonBoldColors" unique_id=629473561]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 1.0
+max_value = 2.0
+step = 0.05
+value = 1.15
+tick_count = 10
+ticks_on_borders = true
+script = ExtResource("18_cegan")
+modifies_property = "amount_to_darken_non_bold_colors"
+
+[node name="MaxColumnsPerLine" type="HBoxContainer" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=1380099123]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/MaxColumnsPerLine" unique_id=590885797]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Max Columns Per Line"
+
+[node name="HSlider" type="HSlider" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/MaxColumnsPerLine" unique_id=1562669371]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 100.0
+max_value = 500.0
+step = 5.0
+value = 120.0
+tick_count = 10
+ticks_on_borders = true
+script = ExtResource("18_cegan")
+modifies_property = "max_columns_per_line"
+
+[node name="MaxHistorySize" type="HBoxContainer" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=1087646603]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/MaxHistorySize" unique_id=1029888464]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Max History Size"
+
+[node name="HSlider" type="HSlider" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/MaxHistorySize" unique_id=1736138683]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 100.0
+max_value = 500.0
+step = 5.0
+value = 100.0
+tick_count = 10
+ticks_on_borders = true
+script = ExtResource("18_cegan")
+modifies_property = "max_history_size"
+
+[node name="MaxScrollbackSize" type="HBoxContainer" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=1169933469]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/MaxScrollbackSize" unique_id=1308512028]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Max Scrollback Size"
+
+[node name="HSlider" type="HSlider" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/MaxScrollbackSize" unique_id=1736921647]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 100.0
+max_value = 35000.0
+step = 100.0
+value = 22600.0
+tick_count = 10
+ticks_on_borders = true
+script = ExtResource("18_cegan")
+modifies_property = "max_scrollback_size"
+
+[node name="ShellPath" type="HBoxContainer" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=1606879533]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/ShellPath" unique_id=271026953]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Full shell executable path
+(e.g. /usr/bin/bash)"
+
+[node name="LineEdit" type="LineEdit" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/ShellPath" unique_id=2063354911]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+text = "/usr/bin/bash"
+script = ExtResource("19_82xsv")
+
+[node name="HSeparator3" type="HSeparator" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=1175624645]
+layout_mode = 2
+
+[node name="Label2" type="Label" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=1567538652]
+layout_mode = 2
+text = "Filesystem Settings"
+
+[node name="HSeparator" type="HSeparator" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=1790083203]
+layout_mode = 2
+
 [node name="IncludeHidden" type="CheckBox" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=1717852736]
 layout_mode = 2
 text = "Show Hidden Files"
 script = ExtResource("10_ycdy4")
 modifies_property = "include_hidden"
+
+[node name="HBoxContainer" type="HBoxContainer" parent="Settings Window/HBoxContainer/Settings/Advanced Settings" unique_id=787092945]
+layout_mode = 2
+size_flags_vertical = 10
+
+[node name="Label2" type="Label" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/HBoxContainer" unique_id=2030070414]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 6
+text = "Note: The terminal settings will not 
+take place until terminal is rsetarted"
+
+[node name="Restart Terminal" type="Button" parent="Settings Window/HBoxContainer/Settings/Advanced Settings/HBoxContainer" unique_id=1701242567]
+layout_mode = 2
+size_flags_horizontal = 10
+size_flags_vertical = 10
+text = "Restart Terminal"
+script = ExtResource("18_074og")
 
 [connection signal="emit_setting" from="." to="Settings Window/HBoxContainer/Settings/General Settings/SaveTimeDelaySetting/HSlider" method="_on_control_edit_setting"]
 [connection signal="emit_setting" from="." to="Settings Window/HBoxContainer/Settings/General Settings/ReloadTimeDelaySetting/HSlider" method="_on_control_edit_setting"]
@@ -982,3 +1121,9 @@ modifies_property = "include_hidden"
 [connection signal="color_changed" from="Settings Window/HBoxContainer/Settings/Theme Settings/CaretColorSettings/ColorPickerButton" to="Settings Window/HBoxContainer/Settings/Theme Settings/CaretColorSettings/ColorPickerButton" method="_on_color_changed"]
 [connection signal="pressed" from="Settings Window/HBoxContainer/Settings/Theme Settings/Apply_or_Save_to_File/Apply" to="Settings Window/HBoxContainer/Settings/Theme Settings/Apply_or_Save_to_File/Apply" method="_on_pressed"]
 [connection signal="pressed" from="Settings Window/HBoxContainer/Settings/Theme Settings/Apply_or_Save_to_File/Save to File" to="Settings Window/HBoxContainer/Settings/Theme Settings/Apply_or_Save_to_File/Save to File" method="_on_pressed"]
+[connection signal="pressed" from="Settings Window/HBoxContainer/Settings/Advanced Settings/HBoxContainer/Restart Terminal" to="Settings Window/HBoxContainer/Settings/Advanced Settings/HBoxContainer/Restart Terminal" method="_on_pressed"]
+[connection signal="set_new_terminal_properties" from="Settings Window/HBoxContainer/Settings/Advanced Settings/HBoxContainer/Restart Terminal" to="Settings Window/HBoxContainer/Settings/Advanced Settings/AmountToDarkenNonBoldColors/HSlider" method="_on_restart_terminal_set_new_terminal_properties"]
+[connection signal="set_new_terminal_properties" from="Settings Window/HBoxContainer/Settings/Advanced Settings/HBoxContainer/Restart Terminal" to="Settings Window/HBoxContainer/Settings/Advanced Settings/MaxColumnsPerLine/HSlider" method="_on_restart_terminal_set_new_terminal_properties"]
+[connection signal="set_new_terminal_properties" from="Settings Window/HBoxContainer/Settings/Advanced Settings/HBoxContainer/Restart Terminal" to="Settings Window/HBoxContainer/Settings/Advanced Settings/MaxHistorySize/HSlider" method="_on_restart_terminal_set_new_terminal_properties"]
+[connection signal="set_new_terminal_properties" from="Settings Window/HBoxContainer/Settings/Advanced Settings/HBoxContainer/Restart Terminal" to="Settings Window/HBoxContainer/Settings/Advanced Settings/MaxScrollbackSize/HSlider" method="_on_restart_terminal_set_new_terminal_properties"]
+[connection signal="set_new_terminal_properties" from="Settings Window/HBoxContainer/Settings/Advanced Settings/HBoxContainer/Restart Terminal" to="Settings Window/HBoxContainer/Settings/Advanced Settings/ShellPath/LineEdit" method="_on_restart_terminal_set_new_terminal_properties"]
