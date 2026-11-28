@@ -24,9 +24,17 @@ var default_timer_map : Dictionary = {
 	"save_timer_delay" : 4,
 	"reload_timer_delay" : 4
 }
+var default_terminal_map : Dictionary = {
+	"amount_to_darken_non_bold_colors" : 1.15,
+	"max_columns_per_line" : 120,
+	"max_history_size" : 100,
+	"max_scrollback_size" : 22600,
+	"currently_selected_shell" : "/usr/bin/bash"
+}
 var preference_setting_map : Dictionary = {}
 var editor_setting_map : Dictionary = {}
 var timer_map : Dictionary = {}
+var terminal_map : Dictionary = {}
 var save_file_path = "user://Preferance Data/save_data.cfg"
 
 func _on_startup_load_settings() -> void:
@@ -43,6 +51,7 @@ func _on_load_get_preferences():
 	preference_setting_map = get_section_keys_values(cfg, "preferences", default_preference_setting_map)
 	editor_setting_map = get_section_keys_values(cfg, "editor_settings", default_editor_setting_map)
 	timer_map = get_section_keys_values(cfg, "timers", default_timer_map)
+	terminal_map = get_section_keys_values(cfg, "terminal", default_terminal_map)
 
 func get_section_keys_values(cfg: ConfigFile, section: String, default_map: Dictionary) -> Dictionary:
 	var res := default_map.duplicate(true)
@@ -59,6 +68,7 @@ func save_settings():
 	save_section_keys_values(cfg, "preferences", preference_setting_map)
 	save_section_keys_values(cfg, "editor_settings", editor_setting_map)
 	save_section_keys_values(cfg, "timers", timer_map)
+	save_section_keys_values(cfg, "terminal", terminal_map)
 	cfg.save(save_file_path)
 	
 func save_section_keys_values(cfg : ConfigFile, section : String, setting_map : Dictionary) -> void:
