@@ -2,14 +2,23 @@
 #define WINDOWS_HOST_H
 
 #include "../shared/LineRingBuffer.h"
+#include "../shared/Segment.h"
+#include "../shared/RingBuffer.h"
+#include "../shared/Color.h"
 #include <godot_cpp/classes/text_edit.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_action.hpp>
+#include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/syntax_highlighter.hpp>
 #include <godot_cpp/classes/font.hpp>
 #include <windows.h>
 
+enum class ParseState {
+    Normal,
+    Escape,
+    CSI
+};
 
 class AnsiHighlighter : public godot::SyntaxHighlighter {
     GDCLASS(AnsiHighlighter, SyntaxHighlighter);
@@ -34,9 +43,10 @@ class WindowsHost : public godot::TextEdit {
     PROCESS_INFORMATION pi{};
     bool running = false;
 
-    CHAR buf[32768]; // 32KB read buffer(for ReadFile()), in order not to spike frame rate
-
     static constexpr uint8_t TOTAL_MAX_COLS{120};
+    static constexpr float_t AMOUNT_TO_DARKEN_NON_BOLD_COLORS{1.15};
+    static constexpr uint8_t MAX_HISTORY_SIZE{100};
+    static constexpr uint32_t MAX_TERMINAL_SCROLLBACK_LINES{22600};
 
     godot::String input;
     godot::Vector2i input_start_line_col{0, 0};
@@ -46,21 +56,20 @@ class WindowsHost : public godot::TextEdit {
 
     godot::String history_temp;
     int32_t history_index{0};
-    godot::PackedStringArray history;
+    RingBuffer<godot::String> history{static_cast<size_t>(MAX_HISTORY_SIZE)};
 
     godot::Ref<AnsiHighlighter> highlighter;
 
-    LineRingBuffer segments{22560};
+    LineRingBuffer segments{static_cast<size_t>(MAX_TERMINAL_SCROLLBACK_LINES)};
 
     static bool fileExists(const char *path);
     void loadHistory(uint32_t max_lines);
 
-    bool clampCaret();
-    [[nodiscard]] int64_t getRelativeCaretIndex() const;
+    void clampCaret();
+    [[nodiscard]] int32_t getRelativeCaretIndex() const;
+    [[nodiscard]] bool isAfterReadOnlyText() const;
 
-    static void applyStyle(int code, Segment &seg);
-
-    static void applyArgs(Segment &seg, const godot::String &args);
+    static bool isNavigationKey(const godot::Ref<godot::InputEventKey> &event);
 
     void pushToSegments(godot::String &frame_text, godot::String &cur_text);
     void getHighlighting(const godot::String &ansi_string, godot::String &frame_text);
@@ -80,6 +89,7 @@ public:
     void _gui_input(const godot::Ref<godot::InputEvent> &event) override;
     void _process(double p_delta) override;
     void _draw() override;
+    void _paste(int32_t p_caret_index) override;
 
     [[nodiscard]] LineRingBuffer& getSegments();
 };

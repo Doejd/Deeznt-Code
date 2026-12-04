@@ -1,4 +1,3 @@
-#define UNICODE
 #ifdef WIN32
 
 #include "main.h"
@@ -8,8 +7,9 @@
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/global_constants.hpp>
 #include <godot_cpp/classes/input_event.hpp>
-#include <godot_cpp/classes/input_event_action.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
+#include <godot_cpp/classes/input_event_action.hpp>
+#include <godot_cpp/classes/popup_menu.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <winbase.h>
 #include <cstdlib>
@@ -76,27 +76,23 @@ void WindowsHost::loadHistory(uint32_t max_lines) {
     godot::PackedStringArray lines = fileTextBuffer.split("\n", false);
     if (lines.size() > max_lines) lines = lines.slice(lines.size() - max_lines, lines.size());
 
-    history = lines;
+    for (const auto &line : lines) history.push_back(line);
     history_index = static_cast<int>(history.size());
     history_temp = "";
 }
 
-bool WindowsHost::clampCaret() {
-    if (const int64_t rel = getRelativeCaretIndex(); rel <= 0) {
-        set_caret_line(input_start_line_col.x);
-        set_caret_column(input_start_line_col.y);
-        return true;
-    }
-    return false;
+void WindowsHost::clampCaret() {
+    set_caret_line(input_start_line_col.x);
+    set_caret_column(input_start_line_col.y);
 }
 
-int64_t WindowsHost::getRelativeCaretIndex() const {
+int32_t WindowsHost::getRelativeCaretIndex() const {
     const int start_line = input_start_line_col.x;
     const int start_col = input_start_line_col.y;
 
     const int caret_line = get_caret_line();
     const int caret_column = get_caret_column();
-    if (caret_line < start_line || (caret_line == start_line && caret_column < start_col)) return -1;
+    if (!isAfterReadOnlyText()) return -1;
 
     if (caret_line == start_line) return caret_column - start_col;
 
@@ -108,96 +104,35 @@ int64_t WindowsHost::getRelativeCaretIndex() const {
     return idx;
 }
 
+bool WindowsHost::isAfterReadOnlyText() const {
+    const int input_start_line = input_start_line_col.x;
+    const int input_start_col = input_start_line_col.y;
 
-void WindowsHost::applyStyle(const int code, Segment &seg){
-    switch(code){
-        case 0:
-            seg.bold = false;
-            seg.hasBg = false;
-            seg.bg_color = 0x000000;
-            seg.color = 0xffffff;
-            break;
+    const int caret_line = get_caret_line();
+    const int caret_column = get_caret_column();
 
-        case 1: seg.bold = true; break;
-
-        case 22: seg.bold = false; break;
-
-        case 30:
-        case 31:
-        case 32:
-        case 33:
-        case 34:
-        case 35:
-        case 36:
-        case 37: seg.color = color::ansiToColor(code - 30); break;
-
-        case 40:
-        case 41:
-        case 42:
-        case 43:
-        case 44:
-        case 45:
-        case 46:
-        case 47: seg.bg_color = color::ansiToColor(code - 40); seg.hasBg = true; break;
-
-        case 90:
-        case 91:
-        case 92:
-        case 93:
-        case 94:
-        case 95:
-        case 96:
-        case 97: seg.color = color::ansiToColor(code - 90 + 8); break;
-
-        case 100:
-        case 101:
-        case 102:
-        case 103:
-        case 104:
-        case 105:
-        case 106:
-        case 107: seg.bg_color = color::ansiToColor(code - 100 + 8); seg.hasBg = true; break;
-
-        default: ;
-    }
+    return (caret_line == input_start_line && caret_column >= input_start_col) || caret_line > input_start_line;
 }
 
-void WindowsHost::applyArgs(Segment &seg, const godot::String &args){
-    auto params = args.split(";");
-    for (int32_t i = 0; i < params.size();){
-        const int code = static_cast<int>(params[i].to_int());
+bool WindowsHost::isNavigationKey(const godot::Ref<godot::InputEventKey> &key_event) {
+    const godot::Key key = key_event->get_keycode();
+    if (key == godot::KEY_SHIFT || key == godot::KEY_CTRL ||
+        key == godot::KEY_ALT || key == godot::KEY_META ||
+        key == godot::KEY_CAPSLOCK) return true;
 
-        if (code == 38 || code == 48){
-            const bool is_fg = (code == 38);
-            const int mode = static_cast<int>(params[i+1].to_int());
-            if (mode == 5) {
-                const int idx = static_cast<int>(params[i+2].to_int());
-                const int rgb = color::ansi256ToColor(idx);
+    if (key_event->is_shift_pressed() ||
+        key_event->is_ctrl_pressed() ||
+        key_event->is_alt_pressed() ||
+        key_event->is_meta_pressed()) return true;
 
-                if (is_fg) seg.color = rgb;
-                else {seg.bg_color = rgb; seg.hasBg = true;}
-
-                i += 3;
-                continue;
-            }
-            if (mode == 2) {
-                const int r = static_cast<int>(params[i+2].to_int());
-                const int g = static_cast<int>(params[i+3].to_int());
-                const int b = static_cast<int>(params[i+4].to_int());
-
-                if (is_fg) seg.color = r << 16 | g << 8 | b;
-                else {seg.bg_color = r << 16 | g << 8 | b; seg.hasBg = true;}
-                i += 5;
-                continue;
-            }
-            i++;
-            continue;
-        }
-        applyStyle(code, seg);
-        i++;
-    }
-    if (!seg.bold) seg.color = color::darkenColor(seg.color);
-    if (seg.hasBg && !seg.bold) seg.bg_color = color::darkenColor(seg.bg_color);
+    return  key_event->is_action("ui_left") ||
+            key_event->is_action("ui_right") ||
+            key_event->is_action("ui_home") ||
+            key_event->is_action("ui_end") ||
+            key_event->is_action("ui_page_up") ||
+            key_event->is_action("ui_page_down") ||
+            key_event->is_action("ui_focus_next") ||
+            key_event->is_action("ui_focus_prev");
 }
 
 void WindowsHost::pushToSegments(godot::String &frame_text, godot::String &cur_text) {
@@ -239,7 +174,7 @@ void WindowsHost::getHighlighting(const godot::String &ansi_string, godot::Strin
         }
         else {
             if (ch == 'm') {
-                applyArgs(current, cur_args);
+                AnsiParseHelpers::parseAndApplyColorArgs(current, cur_args, AMOUNT_TO_DARKEN_NON_BOLD_COLORS);
                 parse_state = ParseState::Normal;
             }
             else if (ch == 'J') {
@@ -368,6 +303,7 @@ godot::String WindowsHost::readFromTerminal(){
     if (bytes_available == 0) return "";
 
     DWORD read = 0;
+    CHAR buf[8192]; // 8KB read buffer(for ReadFile()), in order not to spike frame rate
 
     BOOL success = ReadFile(parent_stdout_read, buf, sizeof(buf) - 1, &read, NULL);
     if (!success || read == 0) return "";
@@ -386,13 +322,20 @@ void WindowsHost::_ready() {
 
     clear();
     set_focus_mode(FOCUS_ALL);
-    set_selecting_enabled(false);
+    set_selecting_enabled(true);
+    set_context_menu_enabled(true);
     set_emoji_menu_enabled(false);
-    set_context_menu_enabled(false);
+    set_shortcut_keys_enabled(false);
     set_drag_and_drop_selection_enabled(false);
     set_middle_mouse_paste_enabled(false);
     set_empty_selection_clipboard_enabled(false);
     set_process(true);
+
+    auto menu = get_menu();
+    // Why is the windows context menu different, I don't know, don't ask me
+    menu->set_item_count(menu->get_item_index(MENU_SELECT_ALL) + 1);
+    menu->remove_item(menu->get_item_index(MENU_EMOJI_AND_SYMBOL));
+    menu->remove_item(menu->get_item_index(MENU_CUT));
 
     highlighter.instantiate();
     this->set_syntax_highlighter(highlighter);
@@ -407,20 +350,26 @@ void WindowsHost::_exit_tree(){
 
 void WindowsHost::_gui_input(const godot::Ref<godot::InputEvent> &event) {
     const godot::Ref<godot::InputEventKey> key_event = event;
-    if (event->is_class("InputEventMouseButton")) clampCaret();
     if (!key_event.is_valid() || !key_event->is_pressed()) return;
     if (!has_focus()) return;
     const int keycode = key_event->get_keycode();
-    if (keycode == godot::KEY_LEFT || keycode == godot::KEY_PAGEUP || keycode == godot::KEY_HOME) {
-        if (clampCaret()) accept_event();
-        return;
-    }
+    if (keycode == godot::KEY_PAGEUP || keycode == godot::KEY_HOME) return;
     if (keycode == godot::KEY_C && key_event->is_ctrl_pressed()) {
+        if (!isAfterReadOnlyText()) {
+            if (has_selection()) deselect();
+            clampCaret();
+        }
         DWORD written = 0;
         char ctrlC = 0x03;
         WriteFile(parent_stdin_write, &ctrlC, 1, &written, nullptr);
 
         input = "";
+        accept_event();
+        return;
+    }
+    if (!isAfterReadOnlyText() && !isNavigationKey(key_event)) {
+        if (has_selection()) deselect();
+        clampCaret();
         accept_event();
         return;
     }
@@ -432,14 +381,6 @@ void WindowsHost::_gui_input(const godot::Ref<godot::InputEvent> &event) {
         remove_text(input_start_line_col.x, input_start_line_col.y, get_line_count() - 1, static_cast<int32_t>(get_line(get_line_count() - 1).length()));
         writeToTerminal(input);
         input = "";
-        accept_event();
-        return;
-    }
-    if (keycode == godot::KEY_BACKSPACE) {
-        if (const int64_t rel = getRelativeCaretIndex(); rel > 0 && rel <= input.length()) {
-            input = input.substr(0, rel - 1) + input.substr(rel);
-            backspace();
-        }
         accept_event();
         return;
     }
@@ -462,13 +403,30 @@ void WindowsHost::_gui_input(const godot::Ref<godot::InputEvent> &event) {
         accept_event();
         return;
     }
+    if (keycode == godot::KEY_BACKSPACE) {
+        const int32_t rel = getRelativeCaretIndex();
+        if (key_event->is_ctrl_pressed() || rel <= 0) {
+            accept_event();
+            return;
+        }
+        if (has_selection()) deselect();
+        input = input.substr(0, rel - 1) + input.substr(rel);
+    }
+    if (keycode == godot::KEY_DELETE) {
+        const int32_t rel = getRelativeCaretIndex();
+        if (key_event->is_ctrl_pressed() || rel >= input.length()) {
+            accept_event();
+            return;
+        }
+        if (has_selection()) deselect();
+        input = input.substr(0, rel) + input.substr(rel + 1);
+    }
     if (!key_event->is_ctrl_pressed() && !key_event->is_alt_pressed()) {
         const char32_t unicode = key_event->get_unicode();
         if (unicode == 0) return;
-        if (const int64_t rel = getRelativeCaretIndex(); rel >= 0 && rel <= input.length()) {
-            input = input.substr(0, rel) + godot::String::chr(unicode) + input.substr(rel);
-        }
-        else accept_event();
+        if (has_selection()) deselect();
+        const int64_t rel = getRelativeCaretIndex();
+        input = input.substr(0, rel) + godot::String::chr(unicode) + input.substr(rel);
     }
 }
 
@@ -525,6 +483,20 @@ void  WindowsHost::_draw() {
             draw_rect(drawRect, godot::Color::hex(seg.bg_color << 8 | 0xFF));
         }
     }
+}
+
+void WindowsHost::_paste(int32_t p_caret_index) {
+    const godot::String pastedText = godot::DisplayServer::get_singleton()->clipboard_get();
+    if (pastedText.is_empty()) return;
+    if (has_selection()) deselect();
+    if (!isAfterReadOnlyText()) {
+        clampCaret();
+        accept_event();
+    }
+
+    const int32_t rel = getRelativeCaretIndex();
+    input = input.substr(0, rel) + pastedText + input.substr(rel);
+    insert_text_at_caret(pastedText);
 }
 
 LineRingBuffer& WindowsHost::getSegments() {return segments;}
