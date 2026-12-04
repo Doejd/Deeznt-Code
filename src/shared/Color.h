@@ -1,6 +1,9 @@
 #ifndef GODOT_TERMINAL_COLOR_H
 #define GODOT_TERMINAL_COLOR_H
+#include <array>
 #include <cmath>
+#include <godot_cpp/variant/string.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
 #include "Segment.h"
 
 namespace color {
@@ -71,11 +74,18 @@ namespace AnsiParseHelpers {
 
             case 1: seg.bold = true; break;
             case 22: seg.bold = false; break;
-
+#ifdef __linux__
             case 30 ... 37: seg.color = color::ansiToColor(code - 30); break;
             case 40 ... 47: seg.bg_color = color::ansiToColor(code - 40); seg.hasBg = true; break;
             case 90 ... 97: seg.color = color::ansiToColor(code - 90 + 8); break;
             case 100 ... 107: seg.bg_color = color::ansiToColor(code - 100 + 8); seg.hasBg = true; break;
+#elif WIN32 || __WIN64 || _WIN64
+            // MSVC doesn't support ...
+            case 30: case 31: case 32: case 33: case 34: case 35: case 36: case 37: seg.color = color::ansiToColor(code - 30); break;
+            case 40: case 41: case 42: case 43: case 44: case 45: case 46: case 47: seg.color = color::ansiToColor(code - 40); seg.hasBg = true; break;
+            case 90: case 91: case 92: case 93: case 94: case 95: case 96: case 97: seg.color = color::ansiToColor(code - 90 + 8); break;
+            case 100: case 101: case 102: case 103: case 104: case 105: case 106: case 107: seg.color = color::ansiToColor(code - 100 + 8); seg.hasBg = true; break;
+#endif
             default: break;
         }
     }
@@ -102,7 +112,7 @@ namespace AnsiParseHelpers {
 
     inline void parseAndApplyColorArgs(Segment &seg, const godot::String &args, const float amountToDarkenNonBoldColors) {
         auto params = args.split(";");
-        for (ssize_t i = 0; i < params.size();){
+        for (int32_t i = 0; i < params.size();){
             const int code = static_cast<int>(params[i].to_int());
 
             if (code == 38 || code == 48){

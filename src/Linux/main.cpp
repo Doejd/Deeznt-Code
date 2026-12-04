@@ -581,6 +581,7 @@ void LinuxHost::_gui_input(const godot::Ref<godot::InputEvent> &event) {
     if (!key_event->is_ctrl_pressed() && !key_event->is_alt_pressed()) {
         const char32_t unicode = key_event->get_unicode();
         if (unicode == 0) return;
+        if (has_selection()) deselect();
         const int64_t rel = getRelativeCaretIndex();
         input = input.substr(0, rel) + godot::String::chr(unicode) + input.substr(rel);
     }
@@ -640,8 +641,6 @@ void LinuxHost::_draw() {
         }
     }
 }
-
-
 
 void LinuxHost::_paste(int caret_index) {
     const godot::String pastedText = godot::DisplayServer::get_singleton()->clipboard_get();
