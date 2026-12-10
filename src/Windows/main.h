@@ -43,10 +43,13 @@ class WindowsHost : public godot::TextEdit {
     PROCESS_INFORMATION pi{};
     bool running = false;
 
-    static constexpr uint8_t TOTAL_MAX_COLS{120};
+
     static constexpr float_t AMOUNT_TO_DARKEN_NON_BOLD_COLORS{1.15};
-    static constexpr uint8_t MAX_HISTORY_SIZE{100};
-    static constexpr uint32_t MAX_TERMINAL_SCROLLBACK_LINES{22600};
+
+    int32_t MAX_COLS_PER_LINE{120};
+    int32_t MAX_HISTORY_SIZE{100};
+    int32_t MAX_TERMINAL_SCROLLBACK_LINES{22600};
+    godot::String selectedShell{R"(C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe)"};
 
     godot::String input;
     godot::Vector2i input_start_line_col{0, 0};
@@ -63,6 +66,7 @@ class WindowsHost : public godot::TextEdit {
     LineRingBuffer segments{static_cast<size_t>(MAX_TERMINAL_SCROLLBACK_LINES)};
 
     static bool fileExists(const char *path);
+    static godot::PackedStringArray getValidShells();
     void loadHistory(uint32_t max_lines);
 
     void clampCaret();
@@ -77,12 +81,42 @@ class WindowsHost : public godot::TextEdit {
 protected:
     static void _bind_methods();
     void _notification(int p_what);
+    void _validate_property(godot::PropertyInfo &p_property) const;
 
 public:
     void startTerminal();
     void endTerminal();
     void writeToTerminal(const godot::String &text);
     godot::String readFromTerminal();
+
+
+    int32_t get_max_columns_per_line() const {return MAX_COLS_PER_LINE;}
+    int32_t get_max_history_size() const {return MAX_HISTORY_SIZE;}
+    int32_t get_max_terminal_scrollback_lines() const {return MAX_TERMINAL_SCROLLBACK_LINES;}
+    godot::String get_selected_shell() const {return selectedShell;}
+
+    void set_max_columns_per_line(const int32_t max_columns_per_line) {
+        if (running) return;
+
+        MAX_COLS_PER_LINE = max_columns_per_line;
+    }
+    void set_max_history_size(const int32_t new_size) {
+        if (running) return;
+
+        MAX_HISTORY_SIZE = new_size;
+        history.resize(static_cast<size_t>(MAX_HISTORY_SIZE));
+    }
+    void set_max_terminal_scrollback_lines(const int32_t new_size) {
+        if (running) return;
+
+        MAX_TERMINAL_SCROLLBACK_LINES = new_size;
+        segments.resize(static_cast<size_t>(MAX_TERMINAL_SCROLLBACK_LINES));
+    }
+    void set_selected_shell(const godot::String &shell_name) {
+        if (running) return;
+
+        selectedShell = shell_name;
+    }
 
     void _ready() override;
     void _exit_tree() override;
