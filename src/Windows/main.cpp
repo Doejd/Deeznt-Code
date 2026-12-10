@@ -42,6 +42,36 @@ bool WindowsHost::fileExists(const char *path) {
     return (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY));
 }
 
+godot::PackedStringArray WindowsHost::getValidShells() {
+    // Supported shells: cmd.exe
+    //                   powershell.exe
+    godot::PackedStringArray res{};
+    const char* cmdPath = getenv("COMSPEC");
+    if (cmdPath == nullptr) {
+        const std::string fallback32 = std::string{getenv("SystemRoot")} + R"(\System32\cmd.exe)";
+        const std::string fallback64 = std::string{getenv("SystemRoot")} + R"(\SysWOW64\cmd.exe)";
+        if (!fileExists(fallback32.c_str()))
+            godot::UtilityFunctions::printerr("Could not find command prompt in path SystemRoot/System32/cmd.exe");
+        else res.push_back(godot::String{fallback32.data()});
+        if (!fileExists(fallback64.c_str()))
+            godot::UtilityFunctions::printerr("Could not find command prompt in path SystemRoot/SysWOW64/cmd.exe");
+        else res.push_back(godot::String{fallback64.data()});
+    }
+    else res.push_back(godot::String{cmdPath});
+
+    const std::string pwsh32 = std::string{getenv("SystemRoot")} + R"(\System32\WindowsPowerShell\v1.0\powershell.exe)";
+    const std::string pwsh64 = std::string{getenv("SystemRoot")} + R"(\SysWOW64\WindowsPowerShell\v1.0\powershell.exe)";
+    if (!fileExists(pwsh32.c_str()))
+        godot::UtilityFunctions::printerr("Could not find powershell in path SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe");
+    else res.push_back(godot::String{pwsh32.data()});
+    if (!fileExists(pwsh64.c_str()))
+        godot::UtilityFunctions::printerr("Could not find powershell in path SystemRoot/SysWOW64/WindowsPowerShell/v1.0/powershell.exe");
+    else res.push_back(godot::String{pwsh64.data()});
+    godot::UtilityFunctions::print(res);
+    // Good enough for now
+    return res;
+}
+
 void WindowsHost::loadHistory(uint32_t max_lines) {
     const char* home_path = std::getenv("APPDATA");
     if (!home_path) {godot::UtilityFunctions::printerr("Appdata env variable not configured/history will be local only"); return;}
@@ -96,9 +126,9 @@ int32_t WindowsHost::getRelativeCaretIndex() const {
 
     if (caret_line == start_line) return caret_column - start_col;
 
-    int64_t idx = 0;
-    idx += get_line(start_line).length();
-    for (int i{start_line+1}; i < caret_line; i++) idx += get_line(i).length();
+    int32_t idx = 0;
+    idx += static_cast<int32_t>(get_line(start_line).length());
+    for (int i{start_line+1}; i < caret_line; i++) idx += static_cast<int32_t>(get_line(i).length());
     idx += caret_column;
 
     return idx;
@@ -159,7 +189,7 @@ void WindowsHost::getHighlighting(const godot::String &ansi_string, godot::Strin
                 parse_state = ParseState::Escape;
                 continue;
             }
-            if (ch == '\n' || current.starting_column + cur_text.length() >= TOTAL_MAX_COLS) {
+            if (ch == '\n' || current.starting_column + cur_text.length() >= MAX_COLS_PER_LINE) {
                 pushToSegments(frame_text, cur_text);
                 frame_text += '\n';
                 segments.initNewLine();
@@ -199,6 +229,29 @@ void WindowsHost::_bind_methods(){
     godot::ClassDB::bind_method(godot::D_METHOD("endTerminal"), &WindowsHost::endTerminal);
     godot::ClassDB::bind_method(godot::D_METHOD("startTerminal"), &WindowsHost::startTerminal);
     godot::ClassDB::bind_method(godot::D_METHOD("writeToTerminal"), &WindowsHost::writeToTerminal);
+
+    godot::ClassDB::bind_method(godot::D_METHOD("get_max_columns_per_line"), &WindowsHost::get_max_columns_per_line);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_max_history_size"), &WindowsHost::get_max_history_size);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_max_terminal_scrollback_lines"), &WindowsHost::get_max_terminal_scrollback_lines);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_currently_selected_shell"), &WindowsHost::get_selected_shell);
+
+    godot::ClassDB::bind_method(godot::D_METHOD("set_max_columns_per_line", "max_columns_per_line"), &WindowsHost::set_max_columns_per_line);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_max_history_size", "new_size"), &WindowsHost::set_max_history_size);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_max_terminal_scrollback_lines", "new_size"), &WindowsHost::set_max_terminal_scrollback_lines);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_currently_selected_shell", "new_shell_name"), &WindowsHost::set_selected_shell);
+
+    godot::ClassDB::add_property("WindowsHost",
+        godot::PropertyInfo{godot::Variant::INT, "max_columns_per_line", godot::PROPERTY_HINT_RANGE, "100, 500, 5"},
+        "set_max_columns_per_line", "get_max_columns_per_line");
+    godot::ClassDB::add_property("WindowsHost",
+        godot::PropertyInfo{godot::Variant::INT, "max_history_size", godot::PROPERTY_HINT_RANGE, "100, 500, 5"},
+        "set_max_history_size", "get_max_history_size");
+    godot::ClassDB::add_property("WindowsHost",
+        godot::PropertyInfo{godot::Variant::INT, "max_scrollback_size", godot::PROPERTY_HINT_RANGE, "100, 35000, 100"},
+        "set_max_terminal_scrollback_lines", "get_max_terminal_scrollback_lines");
+    godot::ClassDB::add_property("WindowsHost",
+        godot::PropertyInfo{godot::Variant::STRING, "currently_selected_shell", godot::PROPERTY_HINT_NONE, ""},
+        "set_currently_selected_shell", "get_currently_selected_shell");
 }
 
 void WindowsHost::_notification(int p_what) {
@@ -211,6 +264,16 @@ void WindowsHost::_notification(int p_what) {
 
         default: break;
     }
+}
+
+void WindowsHost::_validate_property(godot::PropertyInfo &p_property) const {
+    if (p_property.name == godot::StringName("amount_to_darken_non_bold_colors") || p_property.name == godot::StringName("max_columns_per_line") ||
+        p_property.name == godot::StringName("max_history_size") || p_property.name == godot::StringName("max_scrollback_size") ||
+        p_property.name == godot::StringName("currently_selected_shell")) {
+
+        if (running) p_property.usage |= godot::PROPERTY_USAGE_READ_ONLY;
+        else p_property.usage &= ~godot::PROPERTY_USAGE_READ_ONLY;
+        }
 }
 
 void WindowsHost::startTerminal(){
@@ -238,8 +301,18 @@ void WindowsHost::startTerminal(){
     if(!UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, hPC, sizeof(hPC), NULL, NULL)){
         godot::UtilityFunctions::printerr("UpdateProcThreadAttribute() -> Failed");
     }
+    if (getValidShells().find(selectedShell) == -1) {
+        godot::UtilityFunctions::printerr("Could not find file ", selectedShell.utf8().get_data(), ", reverting to PowerShell");
+        selectedShell = R"(C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe)";
+        if (!fileExists(selectedShell.utf8().get_data())) {
+            godot::UtilityFunctions::printerr("Could not find file ", selectedShell.utf8().get_data());
+            endTerminal();
+            return;
+        }
+    }
+    const auto shell = static_cast<std::string>(selectedShell.utf8().get_data()); // Incredibly scuffed however it will suffice
     if(!CreateProcessW(
-        L"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        std::wstring(shell.begin(), shell.end()).c_str(),
         NULL,
         NULL, NULL,
         TRUE,
@@ -255,7 +328,7 @@ void WindowsHost::startTerminal(){
     CloseHandle(child_stdout_write);
 
     running = true;
-
+    notify_property_list_changed(); // Tell the engine properties cannot be modified
     loadHistory(500);
 }
 
@@ -269,6 +342,7 @@ void WindowsHost::endTerminal(){
     HeapFree(GetProcessHeap(), 0, (LPVOID)si.lpAttributeList);
     CloseHandle(parent_stdin_write);
     CloseHandle(parent_stdout_read);
+    notify_property_list_changed(); // Tell the engine properties can be modified
 }
 
 void WindowsHost::writeToTerminal(const godot::String &text){

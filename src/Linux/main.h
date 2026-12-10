@@ -37,11 +37,12 @@ class LinuxHost : public godot::TextEdit {
     pid_t child_pid{-1};
     bool running{false};
 
+    static constexpr float_t AMOUNT_TO_DARKEN_NON_BOLD_COLORS{1.15};
+
     // The properties that will be exposed to the engine
     int32_t MAX_COLS_PER_LINE{120};
     int32_t MAX_HISTORY_SIZE{100};
     int32_t MAX_TERMINAL_SCROLLBACK_LINES{22600};
-    float_t AMOUNT_TO_DARKEN_NON_BOLD_COLORS{1.15};
     godot::String selectedShell{"/usr/bin/bash"};
 
     godot::String input;
@@ -86,17 +87,11 @@ public:
     godot::String readFromTerminal();
 
     //getters and setters
-    float_t get_amount_to_darken_non_bold_colors() const {return AMOUNT_TO_DARKEN_NON_BOLD_COLORS;}
     int32_t get_max_columns_per_line() const {return MAX_COLS_PER_LINE;}
     int32_t get_max_history_size() const {return MAX_HISTORY_SIZE;}
     int32_t get_max_terminal_scrollback_lines() const {return MAX_TERMINAL_SCROLLBACK_LINES;}
     godot::String get_selected_shell() const {return selectedShell;}
 
-    void set_amount_to_darken_non_bold_colors(const float_t amount) {
-        if (running) return;
-
-        AMOUNT_TO_DARKEN_NON_BOLD_COLORS = amount;
-    }
     void set_max_columns_per_line(const int32_t max_columns_per_line) {
         if (running) return;
 
