@@ -42,6 +42,13 @@ bool WindowsHost::fileExists(const char *path) {
     return (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY));
 }
 
+bool WindowsHost::NocaseCMP(const godot::PackedStringArray &shells, const godot::String &target) {
+    for (const godot::String& shell : shells) {
+        if (shell.nocasecmp_to(target) == 0) return true;
+    }
+    return false;
+}
+
 godot::PackedStringArray WindowsHost::getValidShells() {
     // Supported shells: cmd.exe
     //                   powershell.exe
@@ -67,12 +74,15 @@ godot::PackedStringArray WindowsHost::getValidShells() {
     if (!fileExists(pwsh64.c_str()))
         godot::UtilityFunctions::printerr("Could not find powershell in path SystemRoot/SysWOW64/WindowsPowerShell/v1.0/powershell.exe");
     else res.push_back(godot::String{pwsh64.data()});
-    godot::UtilityFunctions::print(res);
     // Good enough for now
     return res;
 }
 
-void WindowsHost::loadHistory(uint32_t max_lines) {
+void WindowsHost::loadHistory(const godot::String& shellName) {
+    if (strstr(shellName.utf8().get_data(), "cmd") != nullptr) {
+        godot::UtilityFunctions::print("Command prompt does not have a history file therefore history is local only");
+        return;
+    }
     const char* home_path = std::getenv("APPDATA");
     if (!home_path) {godot::UtilityFunctions::printerr("Appdata env variable not configured/history will be local only"); return;}
     godot::String path = godot::String(home_path) + "/Microsoft/Windows/PowerShell/PSReadLine/ConsoleHost_history.txt";
@@ -86,7 +96,7 @@ void WindowsHost::loadHistory(uint32_t max_lines) {
     int newline_count{0};
     godot::String fileTextBuffer;
 
-    while (pos > 0 && newline_count <= max_lines) {
+    while (pos > 0 && newline_count <= MAX_HISTORY_SIZE) {
         constexpr uint64_t chunk_size{4096};
         const uint64_t read_size = godot::Math::min(chunk_size, pos);
         pos -= read_size;
@@ -104,7 +114,9 @@ void WindowsHost::loadHistory(uint32_t max_lines) {
     fileTextBuffer = fileTextBuffer.replace("\r\n", "\n");
 
     godot::PackedStringArray lines = fileTextBuffer.split("\n", false);
-    if (lines.size() > max_lines) lines = lines.slice(lines.size() - max_lines, lines.size());
+    if (lines.size() > MAX_HISTORY_SIZE) lines = lines.slice(lines.size() - MAX_HISTORY_SIZE, lines.size());
+
+    godot::UtilityFunctions::print("loaded lines: ", lines.size());
 
     for (const auto &line : lines) history.push_back(line);
     history_index = static_cast<int>(history.size());
@@ -301,14 +313,9 @@ void WindowsHost::startTerminal(){
     if(!UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, hPC, sizeof(hPC), NULL, NULL)){
         godot::UtilityFunctions::printerr("UpdateProcThreadAttribute() -> Failed");
     }
-    if (getValidShells().find(selectedShell) == -1) {
-        godot::UtilityFunctions::printerr("Could not find file ", selectedShell.utf8().get_data(), ", reverting to PowerShell");
+    if (NocaseCMP(getValidShells(), selectedShell) == false) {
         selectedShell = R"(C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe)";
-        if (!fileExists(selectedShell.utf8().get_data())) {
-            godot::UtilityFunctions::printerr("Could not find file ", selectedShell.utf8().get_data());
-            endTerminal();
-            return;
-        }
+        godot::UtilityFunctions::printerr("Shell path not found, reverting to base powershell");
     }
     const auto shell = static_cast<std::string>(selectedShell.utf8().get_data()); // Incredibly scuffed however it will suffice
     if(!CreateProcessW(
@@ -329,7 +336,7 @@ void WindowsHost::startTerminal(){
 
     running = true;
     notify_property_list_changed(); // Tell the engine properties cannot be modified
-    loadHistory(500);
+    loadHistory(selectedShell);
 }
 
 void WindowsHost::endTerminal(){
@@ -370,7 +377,7 @@ void WindowsHost::writeToTerminal(const godot::String &text){
     if (!success) godot::UtilityFunctions::printerr("WriteFile() -> Failed");
 }
 
-godot::String WindowsHost::readFromTerminal(){
+godot::String WindowsHost::readFromTerminal() const {
     if (parent_stdout_read == NULL || !running) return "";
     DWORD bytes_available = 0;
     if (!PeekNamedPipe(parent_stdout_read, NULL, 0, NULL, &bytes_available, NULL)) return "";
