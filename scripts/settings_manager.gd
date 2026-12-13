@@ -25,7 +25,6 @@ var default_timer_map : Dictionary = {
 	"reload_timer_delay" : 4
 }
 var default_terminal_map : Dictionary = {
-	"amount_to_darken_non_bold_colors" : 1.15,
 	"max_columns_per_line" : 120,
 	"max_history_size" : 100,
 	"max_scrollback_size" : 22600,
