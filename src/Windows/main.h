@@ -66,8 +66,9 @@ class WindowsHost : public godot::TextEdit {
     LineRingBuffer segments{static_cast<size_t>(MAX_TERMINAL_SCROLLBACK_LINES)};
 
     static bool fileExists(const char *path);
+    static bool NocaseCMP(const godot::PackedStringArray& shells, const godot::String& target);
     static godot::PackedStringArray getValidShells();
-    void loadHistory(uint32_t max_lines);
+    void loadHistory(const godot::String &shellName);
 
     void clampCaret();
     [[nodiscard]] int32_t getRelativeCaretIndex() const;
@@ -87,7 +88,7 @@ public:
     void startTerminal();
     void endTerminal();
     void writeToTerminal(const godot::String &text);
-    godot::String readFromTerminal();
+    godot::String readFromTerminal() const;
 
 
     int32_t get_max_columns_per_line() const {return MAX_COLS_PER_LINE;}
